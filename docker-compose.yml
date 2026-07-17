@@ -1,0 +1,97 @@
+## Docker Compose configuration file for local development environment
+services:
+
+    # PostgreSQL container
+    postgres:
+        image: postgres:17.2-alpine
+        container_name: postgres
+        restart: unless-stopped
+        ports:
+            - '5432:5432'
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+        environment:
+            POSTGRES_USER: cqrs
+            POSTGRES_PASSWORD: cqrs
+            POSTGRES_DB: cqrs
+        healthcheck:
+            test: [ 'CMD', 'pg_isready', '-U', 'cqrs' ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+
+    ## ElasticSearch container
+    elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.2.8
+        container_name: elasticsearch
+        restart: unless-stopped
+        ports:
+            - '9200:9200'
+        volumes:
+            - elasticsearch-data:/usr/share/elasticsearch/data
+        environment:
+            - discovery.type=single-node
+            - xpack.security.enabled=false
+            - 'ES_JAVA_OPTS=-Xms512m -Xmx512m'
+        healthcheck:
+            test: [ 'CMD-SHELL', 'curl -s http://127.0.0.1:9200 >/dev/null || exit 1' ]
+            interval: 15s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+
+    ## Kibana container
+    kibana:
+        image: docker.elastic.co/kibana/kibana:9.2.8
+        container_name: kibana
+        restart: unless-stopped
+        ports:
+            - '5601:5601'
+        volumes:
+            - kibana-data:/usr/share/kibana/data
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
+        environment:
+            - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+        healthcheck:
+            test: [ 'CMD-SHELL', 'curl -s -I http://127.0.0.1:5601 >/dev/null || exit 1' ]
+            interval: 15s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+
+    # Application container
+    app:
+        container_name: app
+        restart: unless-stopped
+        build:
+            context: .
+            dockerfile: Dockerfile
+        depends_on:
+            postgres:
+                condition: service_healthy
+            elasticsearch:
+                condition: service_healthy
+        ports:
+            - '8080:8080'
+        environment:
+            SPRING_DATASOURCE_HOST: postgres
+            SPRING_DATASOURCE_PORT: 5432
+            SPRING_DATASOURCE_DATABASE: cqrs
+            SPRING_DATASOURCE_USERNAME: cqrs
+            SPRING_DATASOURCE_PASSWORD: cqrs
+            ELASTICSEARCH_URIS: http://elasticsearch:9200
+        healthcheck:
+            test: [ 'CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:8080/cqrs/api/actuator/health' ]
+            interval: 15s
+            timeout: 5s
+            retries: 3
+            start_period: 25s
+
+## Volumes
+volumes:
+    postgres-data:
+    elasticsearch-data:
+    kibana-data:

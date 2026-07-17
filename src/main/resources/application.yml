@@ -1,0 +1,58 @@
+## Server properties ##
+server:
+    port: 8080
+    servlet:
+        context-path: /cqrs
+
+## Spring properties ##
+spring:
+    application:
+        name: spring-cqrs
+    mvc:
+        servlet:
+            path: /api
+    datasource:
+        driver-class-name: org.postgresql.Driver
+        type: com.zaxxer.hikari.HikariDataSource
+        url: jdbc:postgresql://${SPRING_DATASOURCE_HOST:127.0.0.1}:${SPRING_DATASOURCE_PORT:5432}/${SPRING_DATASOURCE_DATABASE:cqrs}
+        username: ${SPRING_DATASOURCE_USERNAME:cqrs}
+        password: ${SPRING_DATASOURCE_PASSWORD:cqrs}
+        hikari:
+            maximum-pool-size: 10
+            minimum-idle: 5
+            idle-timeout: 600000
+            max-lifetime: 1740000
+            connection-timeout: 3000
+            validation-timeout: 2500
+            leak-detection-threshold: 30000
+    jpa:
+        open-in-view: false
+        hibernate:
+            ddl-auto: validate
+    flyway:
+        enabled: true
+    elasticsearch:
+        uris: ${ELASTICSEARCH_URIS:http://127.0.0.1:9200}
+
+## Management Properties ##
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health
+
+---
+## Development profile properties
+spring:
+    config:
+        activate:
+            on-profile: dev
+    jpa:
+        show-sql: true
+        properties:
+            hibernate:
+                generate_statistics: true
+management:
+    endpoint:
+        health:
+            show-details: always
